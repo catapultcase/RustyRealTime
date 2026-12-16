@@ -27,10 +27,9 @@ sooner. Details: [docs/LOOKAHEAD.md](docs/LOOKAHEAD.md).
 1. **Open WebUI with the patch** (Docker):
 
    ```bash
-   git clone https://github.com/open-webui/open-webui.git && cd open-webui && git checkout v0.12.3
+   git clone https://github.com/open-webui/open-webui.git && cd open-webui && git checkout v0.14.0
    curl -sL https://raw.githubusercontent.com/catapultcase/RustyRealTime/main/poc/open-webui-stream-results.patch | git apply
-   sed -i 's|^# ENV NODE_OPTIONS=.*|ENV NODE_OPTIONS="--max-old-space-size=8192"|' Dockerfile   # the frontend build needs it
-   docker build -t open-webui-stream .
+   docker build --build-arg NODE_OPTIONS=--max-old-space-size=8192 -t open-webui-stream .   # the frontend build needs the heap
    ```
 
    Run it like any Open WebUI image ([`poc/run-test-instance.sh`](poc/run-test-instance.sh) presets the call settings).

@@ -1,8 +1,8 @@
 diff --git a/backend/open_webui/config.py b/backend/open_webui/config.py
-index 832f1b1ce..2fa1ce1f9 100644
+index aeb9eee..cf767c9 100644
 --- a/backend/open_webui/config.py
 +++ b/backend/open_webui/config.py
-@@ -1665,6 +1665,12 @@ except JSONCodec.JSONDecodeError:
+@@ -1698,6 +1698,12 @@ except JSONCodec.JSONDecodeError:
      audio_realtime_input_params = None
  
  AUDIO_REALTIME_INPUT_PARAMS = audio_realtime_input_params if isinstance(audio_realtime_input_params, dict) else None
@@ -15,7 +15,7 @@ index 832f1b1ce..2fa1ce1f9 100644
  REALTIME_CALL_PROMPT_TEMPLATE = os.getenv('REALTIME_CALL_PROMPT_TEMPLATE')
  
  AUDIO_TTS_SPLIT_ON = os.getenv('AUDIO_TTS_SPLIT_ON', 'punctuation')
-@@ -3162,6 +3168,8 @@ DEFAULT_CONFIG = {
+@@ -3319,6 +3325,8 @@ DEFAULT_CONFIG = {
      'audio.realtime.voice': AUDIO_REALTIME_VOICE,
      'audio.realtime.transcription_model': AUDIO_REALTIME_TRANSCRIPTION_MODEL,
      'audio.realtime.input_params': AUDIO_REALTIME_INPUT_PARAMS,
@@ -25,7 +25,7 @@ index 832f1b1ce..2fa1ce1f9 100644
      'audio.tts.engine': AUDIO_TTS_ENGINE,
      'audio.tts.model': AUDIO_TTS_MODEL,
 diff --git a/backend/open_webui/routers/audio/__init__.py b/backend/open_webui/routers/audio/__init__.py
-index fda9e1185..d947dca92 100644
+index a9ace8b..ea81e6e 100644
 --- a/backend/open_webui/routers/audio/__init__.py
 +++ b/backend/open_webui/routers/audio/__init__.py
 @@ -109,6 +109,8 @@ REALTIME_CONFIG_KEYS = {
@@ -47,10 +47,10 @@ index fda9e1185..d947dca92 100644
  
  
 diff --git a/backend/open_webui/routers/audio/realtime.py b/backend/open_webui/routers/audio/realtime.py
-index a6ee75667..d16e882cd 100644
+index 99f543f..e88b189 100644
 --- a/backend/open_webui/routers/audio/realtime.py
 +++ b/backend/open_webui/routers/audio/realtime.py
-@@ -58,7 +58,9 @@ Treat gestures as your actions and converse naturally without narrating their im
+@@ -60,7 +60,9 @@ Treat gestures as your actions and converse naturally without narrating their im
  class CallProtocol:
      """Connection-local IDs and the client command allowlist; never forwards session settings."""
  
@@ -61,7 +61,7 @@ index a6ee75667..d16e882cd 100644
          self.gesture_names = {gesture.name for gesture in gestures}
          self.animation_tools = avatar_animation_tools(gestures) if gestures else []
          self.animation_calls = {}
-@@ -242,6 +244,20 @@ class CallProtocol:
+@@ -244,6 +246,20 @@ class CallProtocol:
                      'tool_choice': 'auto' if tools else 'none',
                  },
              }
@@ -82,7 +82,7 @@ index a6ee75667..d16e882cd 100644
          if kind == 'bridge.result' and set(event) == {'type', 'call_id', 'status', 'answer'}:
              if event['call_id'] not in self.functions:
                  raise ValueError('Unknown or resolved function call')
-@@ -250,6 +266,7 @@ class CallProtocol:
+@@ -252,6 +268,7 @@ class CallProtocol:
              if not isinstance(event['answer'], str) or len(event['answer']) > 100000:
                  raise ValueError('Invalid function answer')
              self.functions.remove(event['call_id'])
@@ -90,7 +90,7 @@ index a6ee75667..d16e882cd 100644
              self.results[event['call_id']] = event['status']
              return {
                  'type': 'conversation.item.create',
-@@ -386,6 +403,8 @@ async def realtime_call(ws: WebSocket):
+@@ -388,6 +405,8 @@ async def realtime_call(ws: WebSocket):
              'audio.realtime.transcription_model',
              'audio.realtime.input_params',
              'audio.realtime.prompt_template',
@@ -99,7 +99,7 @@ index a6ee75667..d16e882cd 100644
              'user.permissions',
          )
          if not config.get('audio.realtime.enabled'):
-@@ -414,7 +433,8 @@ async def realtime_call(ws: WebSocket):
+@@ -439,7 +458,8 @@ async def realtime_call(ws: WebSocket):
              except Exception:
                  raise ValueError('Chat model access denied') from None
          protocol = CallProtocol(
@@ -109,7 +109,7 @@ index a6ee75667..d16e882cd 100644
          )
          override = ModelVoice.model_validate((model_info.meta.model_dump().get('voice') if model_info else None) or {})
          voice_model = config.get('audio.realtime.model')
-@@ -480,7 +500,21 @@ async def realtime_call(ws: WebSocket):
+@@ -507,7 +527,21 @@ async def realtime_call(ws: WebSocket):
              event = await upstream.receive_json()
              if event.get('type') != 'session.updated':
                  raise ValueError('Provider rejected voice configuration. Check model, voice, and transcription model.')
@@ -123,7 +123,7 @@ index a6ee75667..d16e882cd 100644
 +                'voice': voice,
 +                'sample_rate': 24000,
 +                'stream_results': (
-+                    {'lookahead_bytes': int(config.get('audio.realtime.stream_lookahead_bytes') or 400)}
++                    {'lookahead_bytes': int(config.get('audio.realtime.stream_lookahead_bytes', 400))}
 +                    if protocol.stream_results
 +                    else None
 +                ),
@@ -132,11 +132,24 @@ index a6ee75667..d16e882cd 100644
  
          async def client_events():
              while True:
+diff --git a/src/lib/apis/audio/index.ts b/src/lib/apis/audio/index.ts
+index d7376b9..516dd0e 100644
+--- a/src/lib/apis/audio/index.ts
++++ b/src/lib/apis/audio/index.ts
+@@ -28,6 +28,8 @@ export const getAudioConfig = async (token: string) => {
+ };
+ 
+ export type RealtimeConfig = {
++	STREAM_RESULTS: boolean;
++	STREAM_LOOKAHEAD_BYTES: number;
+ 	ENABLED: boolean;
+ 	PROVIDER: 'openai' | 'azure';
+ 	AUTH_TYPE: 'api_key' | 'microsoft_entra_id';
 diff --git a/src/lib/components/admin/Settings/Audio.svelte b/src/lib/components/admin/Settings/Audio.svelte
-index 5b92421c2..b54376d2c 100644
+index d6eb414..b06d85f 100644
 --- a/src/lib/components/admin/Settings/Audio.svelte
 +++ b/src/lib/components/admin/Settings/Audio.svelte
-@@ -47,6 +47,8 @@
+@@ -49,6 +49,8 @@
  		VOICE: 'marin',
  		TRANSCRIPTION_MODEL: 'gpt-transcribe',
  		INPUT_PARAMS: null,
@@ -145,7 +158,16 @@ index 5b92421c2..b54376d2c 100644
  		REALTIME_CALL_PROMPT_TEMPLATE: ''
  	};
  	let REALTIME_INPUT_PARAMS = '';
-@@ -394,6 +396,32 @@
+@@ -94,6 +96,8 @@
+ 	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
+ 	$: settings = {
+ 		AUDIO_REALTIME_ENABLED: realtime.ENABLED,
++		AUDIO_REALTIME_STREAM_RESULTS: realtime.STREAM_RESULTS,
++		AUDIO_REALTIME_STREAM_LOOKAHEAD_BYTES: realtime.STREAM_LOOKAHEAD_BYTES,
+ 		AUDIO_REALTIME_PROVIDER: realtime.PROVIDER,
+ 		AUDIO_REALTIME_AUTH_TYPE: realtime.AUTH_TYPE,
+ 		AUDIO_REALTIME_OPENAI_API_BASE_URL: realtime.OPENAI_API_BASE_URL,
+@@ -529,6 +533,32 @@
  						placeholder={$i18n.t('Enter additional parameters in JSON format')}
  					/>
  				</AdminSettingField>
@@ -175,14 +197,14 @@ index 5b92421c2..b54376d2c 100644
 +						/>
 +					</AdminSettingRow>
 +				{/if}
- 				<AdminSettingField label={$i18n.t('Prompt Template')}>
+ 				<AdminSettingField label={$i18n.t('Prompt Template')} forId="realtime-prompt-template">
  					<Textarea
- 						className={textareaClass}
+ 						id="realtime-prompt-template"
 diff --git a/src/lib/i18n/locales/en-US/translation.json b/src/lib/i18n/locales/en-US/translation.json
-index 2c4d70a9a..c37e012b9 100644
+index c3b2f19..391ee99 100644
 --- a/src/lib/i18n/locales/en-US/translation.json
 +++ b/src/lib/i18n/locales/en-US/translation.json
-@@ -4082,5 +4082,9 @@
+@@ -5569,5 +5569,9 @@
  	"YouTube": "",
  	"YouTube video player": "",
  	"Zoom in": "",
@@ -195,7 +217,7 @@ index 2c4d70a9a..c37e012b9 100644
  }
 diff --git a/src/lib/utils/realtime.test.ts b/src/lib/utils/realtime.test.ts
 new file mode 100644
-index 000000000..5d2d4d85b
+index 0000000..5d2d4d8
 --- /dev/null
 +++ b/src/lib/utils/realtime.test.ts
 @@ -0,0 +1,22 @@
@@ -222,7 +244,7 @@ index 000000000..5d2d4d85b
 +	});
 +});
 diff --git a/src/lib/utils/realtime.ts b/src/lib/utils/realtime.ts
-index 5d65046f6..fcb282f73 100644
+index acbab9a..c0de29d 100644
 --- a/src/lib/utils/realtime.ts
 +++ b/src/lib/utils/realtime.ts
 @@ -1,5 +1,6 @@
@@ -232,7 +254,7 @@ index 5d65046f6..fcb282f73 100644
  
  export type BridgeSubmission = {
  	status: 'submitted' | 'deferred' | 'rejected';
-@@ -25,6 +26,12 @@ type VoiceTurn = {
+@@ -26,6 +27,12 @@ type VoiceTurn = {
  	modelId: string;
  	finished: boolean;
  	approval: boolean;
@@ -245,7 +267,7 @@ index 5d65046f6..fcb282f73 100644
  };
  type Options = {
  	context: () => CallContext;
-@@ -66,6 +73,24 @@ export function getBridgeTurnState(message: any) {
+@@ -67,6 +74,24 @@ export function getBridgeTurnState(message: any) {
  	return 'completed';
  }
  
@@ -270,7 +292,7 @@ index 5d65046f6..fcb282f73 100644
  /** One browser call, with no provider credentials and no alternate chat execution path. */
  export class RealtimeCall {
  	connected = false;
-@@ -94,6 +119,8 @@ export class RealtimeCall {
+@@ -95,6 +120,8 @@ export class RealtimeCall {
  	private callId = '';
  	private token = '';
  	private configuration = '';
@@ -279,7 +301,7 @@ index 5d65046f6..fcb282f73 100644
  	private chatContext = '';
  	private cancelRequested = false;
  	private receivingSpeech = '';
-@@ -345,6 +372,7 @@ export class RealtimeCall {
+@@ -359,6 +386,7 @@ export class RealtimeCall {
  			if (event.sample_rate !== 24000) throw new Error('Wrong sample rate');
  			this.model = event.model;
  			this.voice = event.voice;
@@ -287,7 +309,7 @@ index 5d65046f6..fcb282f73 100644
  			this.connected = true;
  			this.connecting = false;
  			this.syncContext();
-@@ -587,18 +615,37 @@ export class RealtimeCall {
+@@ -601,18 +629,37 @@ export class RealtimeCall {
  		if (state === 'approval' && !turn.approval)
  			this.enqueue({ type: 'bridge.status', status: 'approval' });
  		turn.approval = this.approval;
@@ -326,7 +348,7 @@ index 5d65046f6..fcb282f73 100644
  	private result(turn: VoiceTurn, status: string, answer: string, speak = true) {
  		turn.finished = true;
  		this.send({
-@@ -668,6 +715,7 @@ export class RealtimeCall {
+@@ -682,6 +729,7 @@ export class RealtimeCall {
  
  	stopSpeaking() {
  		this.animationInterruption++;
