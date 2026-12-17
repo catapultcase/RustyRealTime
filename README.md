@@ -44,6 +44,7 @@ sooner. Details: [docs/LOOKAHEAD.md](docs/LOOKAHEAD.md).
 | Open WebUI change | [patch](poc/open-webui-stream-results.patch): 6 files, 131 lines, call code and settings only, plus a vitest file |
 | Voice provider | [recipe](https://github.com/catapultcase/rustys-fully-local-realtime-chat-via-open-webui) (HF speech-to-speech + patch) |
 | Test scripts | [proof/](proof) |
+| Tests | `pip install -r requirements-dev.txt && pytest`: the proof scripts against fake chat, TTS and voice servers, and the patch's consistency; `OWUI_SRC=<Open WebUI v0.14.0 checkout>` also checks it applies |
 | Earlier design (`main`) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 
 MIT ([LICENSE](LICENSE)).

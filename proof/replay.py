@@ -68,7 +68,8 @@ def replay(turn, base):
     deltas = []
     with requests.post(base + "/chat/completions", json=body, stream=True, timeout=600) as r:
         r.raise_for_status()
-        for line in r.iter_lines(decode_unicode=True):
+        for raw in r.iter_lines():  # bytes, decoded whole: with no charset, requests would decode as ISO-8859-1
+            line = raw.decode("utf-8") if raw else ""
             if not line or not line.startswith("data: ") or line == "data: [DONE]":
                 continue
             ch = json.loads(line[6:]).get("choices") or [{}]
