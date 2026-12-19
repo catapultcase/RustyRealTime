@@ -27,7 +27,7 @@ sooner. Details: [docs/LOOKAHEAD.md](docs/LOOKAHEAD.md).
 1. **Open WebUI with the patch** (Docker):
 
    ```bash
-   git clone https://github.com/open-webui/open-webui.git && cd open-webui && git checkout v0.14.0
+   git clone https://github.com/open-webui/open-webui.git && cd open-webui && git checkout v0.14.3
    curl -sL https://raw.githubusercontent.com/catapultcase/RustyRealTime/main/poc/open-webui-stream-results.patch | git apply
    docker build --build-arg NODE_OPTIONS=--max-old-space-size=8192 -t open-webui-stream .   # the frontend build needs the heap
    ```
@@ -44,7 +44,7 @@ sooner. Details: [docs/LOOKAHEAD.md](docs/LOOKAHEAD.md).
 | Open WebUI change | [patch](poc/open-webui-stream-results.patch): 6 files, 131 lines, call code and settings only, plus a vitest file |
 | Voice provider | [recipe](https://github.com/catapultcase/rustys-fully-local-realtime-chat-via-open-webui) (HF speech-to-speech + patch) |
 | Test scripts | [proof/](proof) |
-| Tests | `pip install -r requirements-dev.txt && pytest`: the proof scripts against fake chat, TTS and voice servers, and the patch's consistency; `OWUI_SRC=<Open WebUI v0.14.0 checkout>` also checks it applies |
+| Tests | `pip install -r requirements-dev.txt && pytest`: the proof scripts against fake chat, TTS and voice servers, and the patch's consistency; `OWUI_SRC=<Open WebUI v0.14.3 checkout>` also checks it applies |
 | Earlier design (`main`) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 
 MIT ([LICENSE](LICENSE)).

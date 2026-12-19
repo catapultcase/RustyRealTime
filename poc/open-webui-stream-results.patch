@@ -1,8 +1,8 @@
 diff --git a/backend/open_webui/config.py b/backend/open_webui/config.py
-index aeb9eee..cf767c9 100644
+index 2929182bc..e0eaf1ecc 100644
 --- a/backend/open_webui/config.py
 +++ b/backend/open_webui/config.py
-@@ -1698,6 +1698,12 @@ except JSONCodec.JSONDecodeError:
+@@ -1700,6 +1700,12 @@ except JSONCodec.JSONDecodeError:
      audio_realtime_input_params = None
  
  AUDIO_REALTIME_INPUT_PARAMS = audio_realtime_input_params if isinstance(audio_realtime_input_params, dict) else None
@@ -15,7 +15,7 @@ index aeb9eee..cf767c9 100644
  REALTIME_CALL_PROMPT_TEMPLATE = os.getenv('REALTIME_CALL_PROMPT_TEMPLATE')
  
  AUDIO_TTS_SPLIT_ON = os.getenv('AUDIO_TTS_SPLIT_ON', 'punctuation')
-@@ -3319,6 +3325,8 @@ DEFAULT_CONFIG = {
+@@ -3413,6 +3419,8 @@ DEFAULT_CONFIG = {
      'audio.realtime.voice': AUDIO_REALTIME_VOICE,
      'audio.realtime.transcription_model': AUDIO_REALTIME_TRANSCRIPTION_MODEL,
      'audio.realtime.input_params': AUDIO_REALTIME_INPUT_PARAMS,
@@ -25,10 +25,10 @@ index aeb9eee..cf767c9 100644
      'audio.tts.engine': AUDIO_TTS_ENGINE,
      'audio.tts.model': AUDIO_TTS_MODEL,
 diff --git a/backend/open_webui/routers/audio/__init__.py b/backend/open_webui/routers/audio/__init__.py
-index a9ace8b..ea81e6e 100644
+index 67a2832e0..c68b3c34b 100644
 --- a/backend/open_webui/routers/audio/__init__.py
 +++ b/backend/open_webui/routers/audio/__init__.py
-@@ -109,6 +109,8 @@ REALTIME_CONFIG_KEYS = {
+@@ -105,6 +105,8 @@ REALTIME_CONFIG_KEYS = {
      'VOICE': 'audio.realtime.voice',
      'TRANSCRIPTION_MODEL': 'audio.realtime.transcription_model',
      'INPUT_PARAMS': 'audio.realtime.input_params',
@@ -37,7 +37,7 @@ index a9ace8b..ea81e6e 100644
      'REALTIME_CALL_PROMPT_TEMPLATE': 'audio.realtime.prompt_template',
  }
  
-@@ -304,6 +306,8 @@ class RealtimeConfigForm(BaseModel):
+@@ -316,6 +318,8 @@ class RealtimeConfigForm(BaseModel):
      VOICE: str = Field(default='marin', min_length=1, max_length=200)
      TRANSCRIPTION_MODEL: str = Field(default='gpt-transcribe', min_length=1, max_length=200)
      INPUT_PARAMS: Optional[dict] = None
@@ -47,10 +47,10 @@ index a9ace8b..ea81e6e 100644
  
  
 diff --git a/backend/open_webui/routers/audio/realtime.py b/backend/open_webui/routers/audio/realtime.py
-index 99f543f..e88b189 100644
+index 896f9cc4e..1ccb74bfb 100644
 --- a/backend/open_webui/routers/audio/realtime.py
 +++ b/backend/open_webui/routers/audio/realtime.py
-@@ -60,7 +60,9 @@ Treat gestures as your actions and converse naturally without narrating their im
+@@ -61,7 +61,9 @@ Treat gestures as your actions and converse naturally without narrating their im
  class CallProtocol:
      """Connection-local IDs and the client command allowlist; never forwards session settings."""
  
@@ -61,7 +61,7 @@ index 99f543f..e88b189 100644
          self.gesture_names = {gesture.name for gesture in gestures}
          self.animation_tools = avatar_animation_tools(gestures) if gestures else []
          self.animation_calls = {}
-@@ -244,6 +246,20 @@ class CallProtocol:
+@@ -245,6 +247,20 @@ class CallProtocol:
                      'tool_choice': 'auto' if tools else 'none',
                  },
              }
@@ -82,7 +82,7 @@ index 99f543f..e88b189 100644
          if kind == 'bridge.result' and set(event) == {'type', 'call_id', 'status', 'answer'}:
              if event['call_id'] not in self.functions:
                  raise ValueError('Unknown or resolved function call')
-@@ -252,6 +268,7 @@ class CallProtocol:
+@@ -253,6 +269,7 @@ class CallProtocol:
              if not isinstance(event['answer'], str) or len(event['answer']) > 100000:
                  raise ValueError('Invalid function answer')
              self.functions.remove(event['call_id'])
@@ -90,7 +90,7 @@ index 99f543f..e88b189 100644
              self.results[event['call_id']] = event['status']
              return {
                  'type': 'conversation.item.create',
-@@ -388,6 +405,8 @@ async def realtime_call(ws: WebSocket):
+@@ -391,6 +408,8 @@ async def realtime_call(ws: WebSocket):
              'audio.realtime.transcription_model',
              'audio.realtime.input_params',
              'audio.realtime.prompt_template',
@@ -99,7 +99,7 @@ index 99f543f..e88b189 100644
              'user.permissions',
          )
          if not config.get('audio.realtime.enabled'):
-@@ -439,7 +458,8 @@ async def realtime_call(ws: WebSocket):
+@@ -442,7 +461,8 @@ async def realtime_call(ws: WebSocket):
              except Exception:
                  raise ValueError('Chat model access denied') from None
          protocol = CallProtocol(
@@ -109,7 +109,7 @@ index 99f543f..e88b189 100644
          )
          override = ModelVoice.model_validate((model_info.meta.model_dump().get('voice') if model_info else None) or {})
          voice_model = config.get('audio.realtime.model')
-@@ -507,7 +527,21 @@ async def realtime_call(ws: WebSocket):
+@@ -510,7 +530,21 @@ async def realtime_call(ws: WebSocket):
              event = await upstream.receive_json()
              if event.get('type') != 'session.updated':
                  raise ValueError('Provider rejected voice configuration. Check model, voice, and transcription model.')
@@ -133,7 +133,7 @@ index 99f543f..e88b189 100644
          async def client_events():
              while True:
 diff --git a/src/lib/apis/audio/index.ts b/src/lib/apis/audio/index.ts
-index d7376b9..516dd0e 100644
+index 4380584c2..4c5bf88f9 100644
 --- a/src/lib/apis/audio/index.ts
 +++ b/src/lib/apis/audio/index.ts
 @@ -28,6 +28,8 @@ export const getAudioConfig = async (token: string) => {
@@ -146,10 +146,10 @@ index d7376b9..516dd0e 100644
  	PROVIDER: 'openai' | 'azure';
  	AUTH_TYPE: 'api_key' | 'microsoft_entra_id';
 diff --git a/src/lib/components/admin/Settings/Audio.svelte b/src/lib/components/admin/Settings/Audio.svelte
-index d6eb414..b06d85f 100644
+index 4234ffb17..e33793efa 100644
 --- a/src/lib/components/admin/Settings/Audio.svelte
 +++ b/src/lib/components/admin/Settings/Audio.svelte
-@@ -49,6 +49,8 @@
+@@ -50,6 +50,8 @@
  		VOICE: 'marin',
  		TRANSCRIPTION_MODEL: 'gpt-transcribe',
  		INPUT_PARAMS: null,
@@ -158,7 +158,7 @@ index d6eb414..b06d85f 100644
  		REALTIME_CALL_PROMPT_TEMPLATE: ''
  	};
  	let REALTIME_INPUT_PARAMS = '';
-@@ -94,6 +96,8 @@
+@@ -95,6 +97,8 @@
  	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
  	$: settings = {
  		AUDIO_REALTIME_ENABLED: realtime.ENABLED,
@@ -167,7 +167,7 @@ index d6eb414..b06d85f 100644
  		AUDIO_REALTIME_PROVIDER: realtime.PROVIDER,
  		AUDIO_REALTIME_AUTH_TYPE: realtime.AUTH_TYPE,
  		AUDIO_REALTIME_OPENAI_API_BASE_URL: realtime.OPENAI_API_BASE_URL,
-@@ -529,6 +533,32 @@
+@@ -530,6 +534,32 @@
  						placeholder={$i18n.t('Enter additional parameters in JSON format')}
  					/>
  				</AdminSettingField>
@@ -201,15 +201,15 @@ index d6eb414..b06d85f 100644
  					<Textarea
  						id="realtime-prompt-template"
 diff --git a/src/lib/i18n/locales/en-US/translation.json b/src/lib/i18n/locales/en-US/translation.json
-index c3b2f19..391ee99 100644
+index d23e3db46..1e0d03a79 100644
 --- a/src/lib/i18n/locales/en-US/translation.json
 +++ b/src/lib/i18n/locales/en-US/translation.json
-@@ -5569,5 +5569,9 @@
- 	"YouTube": "",
- 	"YouTube video player": "",
- 	"Zoom in": "",
--	"Zoom out": ""
-+	"Zoom out": "",
+@@ -6117,5 +6117,9 @@
+ 	"YouTube": "YouTube",
+ 	"YouTube video player": "YouTube video player",
+ 	"Zoom in": "Zoom in",
+-	"Zoom out": "Zoom out"
++	"Zoom out": "Zoom out",
 +	"Stream answers to the voice provider": "",
 +	"Send the chat model’s answer while it is written, so speech can start sooner. Only for providers that support it.": "",
 +	"Streaming lookahead (bytes)": "",
@@ -217,7 +217,7 @@ index c3b2f19..391ee99 100644
  }
 diff --git a/src/lib/utils/realtime.test.ts b/src/lib/utils/realtime.test.ts
 new file mode 100644
-index 0000000..5d2d4d8
+index 000000000..5d2d4d85b
 --- /dev/null
 +++ b/src/lib/utils/realtime.test.ts
 @@ -0,0 +1,22 @@
@@ -244,7 +244,7 @@ index 0000000..5d2d4d8
 +	});
 +});
 diff --git a/src/lib/utils/realtime.ts b/src/lib/utils/realtime.ts
-index acbab9a..c0de29d 100644
+index 83372cdd2..4a57750aa 100644
 --- a/src/lib/utils/realtime.ts
 +++ b/src/lib/utils/realtime.ts
 @@ -1,5 +1,6 @@
